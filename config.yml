@@ -1,0 +1,74 @@
+# Every setting of the experiment lives here. `preset` picks a block from `presets:` that
+# overrides the values above it 
+preset: full
+
+data_dir: data/data_clean_aligned_qc   # station-year CSVs written by bsrn_mcclear_aligned_qc.R
+output_dir: results_v1              # main run of the paper; the variant (preset variant) writes results_v2
+file_pattern: '^bsrn_mcclear_{station}_[0-9]{4}\.csv$'   # {station} = station code
+stations: [abs, cab, gob, asp, iza, tam, run, lrc, flo, pay, xia, sbo, kwa, syo, tor]   # the 15 stations of the paper   # "all" or a list, e.g. [abs, cab]
+seed: 1990
+workers: 6                     # parallel (K * month) jobs
+resume: true                   # skip jobs whose result file is already on disk
+
+# data protocol
+split_mode: provided           # train / val / test come from the `split` column of the CSVs
+qc_filter: ghi                 # BSRN QC of the measured GHI: none | ghi (own physically-possible and
+                               # extremely-rare limits) | strict (also closure and diffuse ratio)
+months: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+clear_sky_min: 1               # W/m2
+zenith_max: 70                 # degrees
+kc_min: 0
+kc_max: 1.5
+min_segment_minutes: 40
+min_month_rows: 2000           # training rows needed in a month
+lmax: 24                       # history (minutes) a window must have inside one segment and month
+horizon: 10                    # simulated steps (minutes)
+report_horizons: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+
+# models
+K: [20, 30, 40, 60]                   # quantile bins of kc
+markov_orders: [1, 2, 3]
+markov_smooth: [0.001, 0.01, 0.1, 0.5, 1]
+markov_max_cells: 20000000      # K=60, order 3 = 1.3e7, fits   # skip an order if K^order * K exceeds this
+markov_backoff: true            # unseen context of order k uses order k-1, ..., 1 (false: uniform row)
+kernel_m: [2, 3, 4, 5, 6, 7, 8, 9, 10]
+kernel_tau: [0.002, 0.003, 0.005, 0.0075, 0.01, 0.02]
+kernel_alpha: [0.1, 0.3, 1, 3, 10, 100]
+val_max: 5000                  # validation windows used to tune tau and alpha
+ablation_no_prior: true        # also score the selected kernel without its prior ("Kernel-noprior")
+kernel_prior: 1                # prior chain of the kernel: 1 = first-order chain (the model of the paper);
+                               # best = the order-selected chain (Markov-best of the same K: order and
+                               # smoothing chosen on validation), the variant of the paper
+
+# sky regimes (k-means on the last lmax minutes, fitted once per station on training years)
+n_regimes: 4
+regime_max_windows: 100000
+peen_min: 200                  # changes needed in a training month before PeEn pools all months
+
+# forecast origins and sampled paths
+n_origins: 400                 # test origins per month, scored once
+n_samples: 200
+val_origins: 300               # multi-step model selection
+val_samples: 50
+pit_bins: 10
+fan_origins: 20                # test origins per month whose simulated paths are stored
+
+presets:
+  full: {}
+  variant:                     # the variant of the paper: Kernel model with the order-selected prior
+    kernel_prior: best
+    output_dir: results_v2
+  smoke:
+    months: [1, 7]
+    K: [20]
+    markov_orders: [1, 2]
+    kernel_m: [2, 3]
+    kernel_tau: [0.005, 0.01]
+    kernel_alpha: [1, 10]
+    val_max: 1000
+    n_origins: 40
+    n_samples: 30
+    val_origins: 20
+    val_samples: 20
+    peen_min: 50
+    fan_origins: 5

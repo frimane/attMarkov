@@ -1,0 +1,8 @@
+# R
+.Rhistory
+.RData
+.Rproj.user/
+# data (large or under their own licence)
+data/
+*.csv
+*.nc
